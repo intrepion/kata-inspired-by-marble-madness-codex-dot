@@ -23,3 +23,7 @@ MIT licensed; see LICENSE. Marble Madness is a trademark of its respective owner
 See [docs/arcade-metadata.md](docs/arcade-metadata.md) for the game-owned manifest and screenshot provenance.
 
 Pointer dragging approximates trackball impulses using screen-relative motion with the course projection accounted for. It is not a calibration of Atari trackball hardware. Keyboard and on-screen arrows remain available.
+
+## TypeScript source
+
+Run `npm ci`, `npm run typecheck`, `npm run build`, and `npm test` to change or verify the game. Commit the generated `engine.js` and `game.js` with their TypeScript sources; the static Pages entry uses the JavaScript directly.
