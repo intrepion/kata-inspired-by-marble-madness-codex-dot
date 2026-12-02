@@ -23,6 +23,14 @@ jobs:
       - run: npm run build
       - run: git diff --exit-code -- engine.js game.js
       - run: npm test
+      - name: Install locked coverage tools
+        if: github.event_name == 'pull_request'
+        run: npm ci --prefix .github/coverage --ignore-scripts
+      - name: Report authored coverage
+        if: github.event_name == 'pull_request'
+        run: |
+          npm --prefix .github/coverage run report
+          cat .github/coverage/coverage-report.json
       - if: github.event_name != 'pull_request'
         run: npm install --no-save --ignore-scripts --package-lock=false playwright@1.63.0
       - if: github.event_name != 'pull_request'
