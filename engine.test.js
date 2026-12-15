@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {createGame,start,step,courses,center,roll} from './engine.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createGame,start,step,courses,center,width,roll} from './engine.js';
 test('clock and momentum advance only during play',()=>{let g=createGame();step(g,{down:true},.05);assert.equal(g.time,80);start(g);for(let i=0;i<20;i++)step(g,{down:true},.05);assert.ok(g.y>1);assert.ok(g.time<80);assert.ok(g.vy>0)});
 test('fall costs time and returns to checkpoint',()=>{let g=createGame();start(g);g.x=20;step(g,{},.05);assert.equal(g.falls,1);assert.ok(g.time<77);assert.equal(g.y,1)});
 test('finish carries remaining time and awards points',()=>{let g=createGame();start(g);g.y=courses[0].length;g.x=center(0,g.y);step(g,{},.01);assert.equal(g.course,1);assert.ok(g.time>90);assert.ok(g.score>=1500)});
@@ -18,4 +18,27 @@ test('pointer rolling follows projected direction, coasts, brakes and caps speed
  roll(g,0,-30);assert.ok(g.vy<speed-1);
  roll(g,10000,10000);assert.ok(Math.hypot(g.vx,g.vy)<=6.000001);
  const before={...g};roll(g,NaN,0);assert.deepEqual(g,before);
+});
+
+test('uphill steering cannot roll backward past the starting boundary',()=>{
+ const g=createGame();start(g);
+ for(let i=0;i<180;i++)step(g,{up:true},.05);
+ assert.equal(g.y,0);
+ assert.equal(g.vy,0);
+ assert.equal(g.falls,0);
+ assert.ok(g.time<80);
+});
+
+test('an exact-center bumper contact stays finite and grants brief protection',()=>{
+ const g=createGame();start(g);
+ const course=1, hazard=courses[course].hazards.find(h=>h.type==='bumper');
+ Object.assign(g,{course,y:hazard.y,x:center(course,hazard.y)+Math.sin(hazard.y)*width(course,hazard.y)*.55});
+ step(g,{},0);
+ assert.equal(g.notice,'BUMP!');
+ assert.equal(g.invuln,.8);
+ assert.equal(g.vx,0);
+ assert.equal(g.vy,0);
+ assert.equal(g.falls,0);
+ step(g,{},.05);
+ assert.ok(g.invuln<.8,'continued overlap must not reset protection');
 });

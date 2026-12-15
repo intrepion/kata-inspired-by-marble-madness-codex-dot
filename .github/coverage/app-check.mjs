@@ -1,8 +1,8 @@
 import a from 'node:assert/strict';
 import fs from 'node:fs';
 import {center,courses,width} from './engine.js';
-const nodes=new Map(),frames=[],words=[];let now=100;
-const ctx=new Proxy({fillText:s=>words.push(s),createRadialGradient:()=>({addColorStop(){}})},{get:(t,k)=>t[k]??(()=>{})});
+const nodes=new Map(),frames=[],words=[],radii=[];let now=100;
+const ctx=new Proxy({fillText:s=>words.push(s),arc:(x,y,r)=>radii.push(r),createRadialGradient:()=>({addColorStop(){}})},{get:(t,k)=>t[k]??(()=>{})});
 class N extends EventTarget{
  dataset={};attrs={};style={};hidden=false;firstChild={textContent:''};width=960;height=600;
  getBoundingClientRect(){return {width:480,height:300}}
@@ -16,7 +16,7 @@ const window=new EventTarget();
 Object.assign(globalThis,{window,HTMLElement:N,PointerEvent,document:{querySelector:get,querySelectorAll:()=>controls},requestAnimationFrame:f=>frames.push(f)});
 const {observe}=await import('./game.js');
 const emit=(who,type,obj={})=>{const e=new PointerEvent(type,obj);who.dispatchEvent(e);return e;};
-const tick=(n=1,dt=25)=>{while(n--){now+=dt;a.equal(frames.length,1);words.length=0;frames.shift()(now);}};
+const tick=(n=1,dt=25)=>{while(n--){now+=dt;a.equal(frames.length,1);words.length=0;radii.length=0;frames.shift()(now);}};
 const canvas=get('#game'),g=observe();
 get('#pause').click();a.equal(g.state,'ready');tick();
 get('#start').click();a.equal(get('#overlay').hidden,true);a.equal(g.state,'playing');
@@ -39,8 +39,21 @@ emit(get('left'),'pointerdown',{pointerId:42});a.equal(get('left').capture,42);e
 get('#pause').click();const before=g.time;tick(1,1000);a.ok(Math.abs(before-g.time-.05)<1e-9);
 Object.assign(g,{course:1,y:25,x:center(1,25),vx:0,vy:0,invuln:1});tick();a.match(get('#course').textContent,/02 \/ BEGINNER/);
 Object.assign(g,{x:center(1,29),y:29});tick();a.ok(words.some(w=>w.includes('SPEED TO JUMP')));
+Object.assign(g,{course:0,y:20.7,x:center(0,20.7),vx:0,vy:3,airborne:true});
+tick();a.equal(g.airborne,true);a.equal(radii.at(-1),25,'airborne marble uses its raised drawing');
+Object.assign(g,{y:22.1,x:center(0,22.1),vx:0,vy:0});tick();
+a.equal(g.airborne,false);a.equal(radii.at(-1),19,'landing restores the rolling drawing');
 Object.assign(g,{course:5,y:56,x:center(5,56),vx:0,vy:0});tick();a.equal(g.state,'won');a.equal(get('h2').textContent,'NICE ROLLING!');a.match(get('.eyebrow').textContent,/ALL SIX/);
 get('#start').click();a.equal(g.course,0);a.equal(g.state,'playing');
 Object.assign(g,{x:center(0,1)+width(0,1)+1,vx:0,vy:0,time:2});tick();tick();a.equal(g.state,'over');a.equal(get('h2').textContent,'TIME IS UP');a.equal(get('#overlay').hidden,false);
+const realDocument=globalThis.document;
+try {
+ globalThis.document={...realDocument,querySelector:()=>null};
+ await a.rejects(import('./game.js?missing-canvas'),/Missing game element: #game/);
+ globalThis.document={...realDocument,querySelector:()=>({getContext:()=>null})};
+ await a.rejects(import('./game.js?unavailable-context'),/2D canvas unavailable/);
+} finally {
+ globalThis.document=realDocument;
+}
 fs.writeFileSync('app.json',JSON.stringify(globalThis.__coverage__));
 console.log('Marble Run actual keyboard, pointer, Canvas, pause, clock cap, stage HUD, win and timeout verified');
